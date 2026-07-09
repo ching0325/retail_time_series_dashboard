@@ -1,0 +1,1645 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>下一季度銷售策略總覽</title>
+
+  <!--
+    外部 CDN：
+    1. Plotly：圖表
+    2. html2canvas + jsPDF：匯出 Executive Summary PDF
+    若企業內網無法連外，請將下列 CDN 替換為本地資源。
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --panel: #FFFFFF;
+      --ink: #0F172A;
+      --muted: #64748B;
+      --line: #E2E8F0;
+      --forecast: #14B8A6;
+      --positive: #22C55E;
+      --warning: #F59E0B;
+      --danger: #EF4444;
+      --blue: #2563EB;
+      --shadow: 0 18px 45px rgba(15, 23, 42, .08);
+      --radius: 22px;
+      --mono: "Inter", "Noto Sans TC", sans-serif;
+      --zh: "Noto Sans TC", "Inter", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at top left, rgba(20, 184, 166, .12), transparent 34%),
+        linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 100%);
+      color: var(--ink);
+      font-family: var(--zh);
+    }
+
+    .app {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 28px;
+    }
+
+    .header {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 20px;
+      align-items: start;
+      margin-bottom: 18px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(20, 184, 166, .12);
+      color: #0F766E;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 12px 0 8px;
+      font-size: clamp(28px, 4vw, 44px);
+      line-height: 1.08;
+      letter-spacing: -1.4px;
+      font-weight: 800;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.7;
+      max-width: 840px;
+    }
+
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .meta-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 11px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .78);
+      border-radius: 999px;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 9px;
+      min-width: 420px;
+    }
+
+    .control, .btn {
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 0 12px;
+      font-family: var(--zh);
+      font-weight: 700;
+      color: var(--ink);
+      outline: none;
+    }
+
+    .control { min-width: 150px; }
+    .goal-input { width: 170px; font-variant-numeric: tabular-nums; }
+
+    .btn {
+      cursor: pointer;
+      transition: .18s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 10px 20px rgba(15,23,42,.08); }
+    .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .btn.teal { background: var(--forecast); color: #fff; border-color: var(--forecast); }
+    .btn.ghost { background: rgba(255,255,255,.62); }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin: 18px 0;
+      padding: 6px;
+      background: rgba(255,255,255,.7);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      width: fit-content;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, .04);
+    }
+
+    .tab {
+      border: 0;
+      background: transparent;
+      border-radius: 12px;
+      padding: 10px 15px;
+      font-family: var(--zh);
+      font-weight: 800;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .tab.active {
+      color: #fff;
+      background: var(--ink);
+    }
+
+    .page { display: none; }
+    .page.active { display: block; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .card {
+      background: rgba(255,255,255,.92);
+      border: 1px solid rgba(226,232,240,.9);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .kpi-card {
+      padding: 18px;
+      min-height: 142px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-card::after {
+      content: "";
+      position: absolute;
+      right: -34px;
+      top: -42px;
+      width: 120px;
+      height: 120px;
+      border-radius: 999px;
+      background: rgba(20,184,166,.11);
+    }
+
+    .kpi-title {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .kpi-value {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 31px;
+      font-weight: 800;
+      letter-spacing: -1px;
+      margin-bottom: 8px;
+    }
+
+    .kpi-sub {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .delta-down { color: var(--danger); }
+    .delta-up { color: var(--positive); }
+    .amber { color: var(--warning); }
+    .teal { color: var(--forecast); }
+    .muted { color: var(--muted); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.65fr .85fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .grid-2.equal {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .section-card {
+      padding: 18px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -.2px;
+    }
+
+    .section-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+      margin-top: 3px;
+    }
+
+    .chart {
+      width: 100%;
+      height: 388px;
+    }
+
+    .summary-box {
+      border-radius: 18px;
+      background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+      color: white;
+      padding: 18px;
+      margin-bottom: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .summary-box::after {
+      content: "";
+      position: absolute;
+      right: -55px;
+      bottom: -65px;
+      width: 180px;
+      height: 180px;
+      border-radius: 999px;
+      background: rgba(20,184,166,.18);
+    }
+
+    .summary-label {
+      font-size: 12px;
+      opacity: .72;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      margin-bottom: 9px;
+    }
+
+    .summary-text {
+      position: relative;
+      z-index: 1;
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.8;
+      font-weight: 600;
+    }
+
+    .alert-list {
+      display: grid;
+      gap: 9px;
+    }
+
+    .alert {
+      display: grid;
+      grid-template-columns: 12px 1fr;
+      gap: 10px;
+      align-items: start;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #fff;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      margin-top: 6px;
+      border-radius: 999px;
+      background: var(--warning);
+    }
+
+    .dot.danger { background: var(--danger); }
+    .dot.good { background: var(--positive); }
+    .alert strong { font-size: 13px; }
+    .alert p { margin: 2px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+
+    .table-wrap {
+      overflow: auto;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: #fff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 1050px;
+    }
+
+    th, td {
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #F8FAFC;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    td.num {
+      text-align: right;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      border: 1px solid transparent;
+    }
+
+    .tag.danger { color: #B91C1C; background: #FEE2E2; border-color: #FECACA; }
+    .tag.warning { color: #92400E; background: #FEF3C7; border-color: #FDE68A; }
+    .tag.good { color: #166534; background: #DCFCE7; border-color: #BBF7D0; }
+    .tag.teal { color: #0F766E; background: #CCFBF1; border-color: #99F6E4; }
+    .tag.missing { color: #475569; background: #F1F5F9; border-color: #E2E8F0; }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .action-card {
+      padding: 15px;
+      border-radius: 18px;
+      background: #fff;
+      border: 1px solid var(--line);
+    }
+
+    .action-card h4 {
+      margin: 0 0 7px;
+      font-size: 15px;
+    }
+
+    .action-card p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.7;
+      font-size: 13px;
+    }
+
+    .model-grid {
+      display: grid;
+      grid-template-columns: .95fr 1.05fr;
+      gap: 14px;
+    }
+
+    .info-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 14px;
+    }
+
+    .info-row span:first-child { color: var(--muted); }
+    .info-row strong {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .raw-tools {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .footer {
+      margin: 18px 0 0;
+      padding: 18px;
+      color: var(--muted);
+      line-height: 1.7;
+      font-size: 12px;
+      border-top: 1px solid var(--line);
+    }
+
+    @media (max-width: 1180px) {
+      .header { grid-template-columns: 1fr; }
+      .toolbar { justify-content: flex-start; min-width: auto; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .grid-2.equal, .model-grid { grid-template-columns: 1fr; }
+      .action-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 680px) {
+      .app { padding: 16px; }
+      .kpi-grid { grid-template-columns: 1fr; }
+      .tabs { width: 100%; overflow-x: auto; }
+      .tab { white-space: nowrap; }
+      .toolbar { display: grid; grid-template-columns: 1fr; }
+      .control, .btn, .goal-input { width: 100%; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+
+    <!-- Header -->
+    <header class="header">
+      <div>
+        <div class="eyebrow">Executive Strategy Dashboard</div>
+        <h1>下一季度銷售策略總覽</h1>
+        <div class="subtitle">
+          追蹤企業層級 KPI、檢視下一季度銷售是否符合策略方向，並快速辨識異常品類與優先行動方向。正式季度目標尚未提供，因此預設以「上季實績」作為基準比較。
+        </div>
+        <div class="meta-bar">
+          <span class="meta-chip">資料期間：2022/01–2025/12</span>
+          <span class="meta-chip">預測期間：2026/Q1</span>
+          <span class="meta-chip">模型版本：LGBMRegressor / MLForecast</span>
+          <span class="meta-chip">更新時間：<span id="updatedAt"></span></span>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <select id="categoryFilter" class="control" title="品類篩選">
+          <option value="All">All Categories</option>
+          <option value="Daily Essentials">Daily Essentials</option>
+          <option value="Smart Lifestyle">Smart Lifestyle</option>
+          <option value="Home Living">Home Living</option>
+        </select>
+
+        <select id="metricSwitch" class="control" title="指標切換">
+          <option value="next_q_pred_sales">銷售額</option>
+          <option value="growth_rate">成長率</option>
+          <option value="pred_share">預測占比</option>
+          <option value="growth_contribution">成長貢獻</option>
+        </select>
+
+        <select id="intervalSwitch" class="control" title="信賴區間切換">
+          <option value="80">80% 信賴區間</option>
+          <option value="95">95% 信賴區間</option>
+          <option value="none">不顯示</option>
+        </select>
+
+        <input id="goalInput" class="control goal-input" type="number" min="0" placeholder="自訂季度目標" />
+
+        <button class="btn ghost" id="downloadTableBtn">下載表格 CSV</button>
+        <button class="btn ghost" id="downloadChartBtn">下載圖表 PNG</button>
+        <button class="btn teal" id="exportSummaryBtn">匯出 Summary PDF</button>
+      </div>
+    </header>
+
+    <!-- Tabs -->
+    <nav class="tabs">
+      <button class="tab active" data-tab="overview">總覽</button>
+      <button class="tab" data-tab="category">品類策略</button>
+      <button class="tab" data-tab="model">模型表現</button>
+      <button class="tab" data-tab="raw">原始資料</button>
+    </nav>
+
+    <!-- Overview Page -->
+    <section id="overview" class="page active">
+
+      <!-- Row 1: KPI Cards -->
+      <section class="kpi-grid">
+        <article class="card kpi-card">
+          <div class="kpi-title">下一季預測總銷售</div>
+          <div class="kpi-value teal" id="kpiNextSales">--</div>
+          <div class="kpi-sub">預測占比最高：<strong id="kpiTopShare">--</strong></div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-title">上季實績總銷售</div>
+          <div class="kpi-value" id="kpiLastSales">--</div>
+          <div class="kpi-sub">比較基準：2025/Q4 實績總銷售</div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-title">較上季銷售差距</div>
+          <div class="kpi-value delta-down" id="kpiGap">--</div>
+          <div class="kpi-sub">最大下滑貢獻：<strong id="kpiRiskCat">--</strong></div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-title">較上季成長率</div>
+          <div class="kpi-value delta-down" id="kpiGrowthRate">--</div>
+          <div class="kpi-sub">趨勢摘要：<strong id="kpiTrendCount">--</strong></div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-title">上季基準 / 自訂目標達成率</div>
+          <div class="kpi-value amber" id="kpiAchievement">--</div>
+          <div class="kpi-sub" id="kpiAchievementNote">未輸入正式目標，預設用上季實績作基準。</div>
+        </article>
+      </section>
+
+      <!-- Row 2 -->
+      <section class="grid-2">
+        <article class="card section-card">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">Actual vs Forecast 趨勢圖</h2>
+              <div class="section-note">
+                實線為歷史實績；虛線為下一季預測。因目前僅提供 next_q_summary 與 trend_summary，月度信賴區間為「季度區間依月度預測占比分攤」的視覺化結果；若有正式 future_preds，請替換為模型輸出的月度區間欄位。
+              </div>
+            </div>
+          </div>
+          <div id="forecastChart" class="chart"></div>
+        </article>
+
+        <aside class="card section-card">
+          <div id="summaryBlock" class="summary-box">
+            <div class="summary-label">Executive Summary</div>
+            <p class="summary-text" id="executiveSummary">--</p>
+          </div>
+
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">例外狀況提醒</h2>
+              <div class="section-note">自動標示整體下滑、全面負成長、最大風險與短期趨勢下降品類。</div>
+            </div>
+          </div>
+          <div id="alerts" class="alert-list"></div>
+        </aside>
+      </section>
+
+      <!-- Row 3 -->
+      <section class="grid-2 equal">
+        <article class="card section-card">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">銷售變化瀑布圖</h2>
+              <div class="section-note">從上季總銷售拆解至下一季預測總銷售，辨識各品類下滑貢獻。</div>
+            </div>
+          </div>
+          <div id="waterfallChart" class="chart"></div>
+        </article>
+
+        <article class="card section-card">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">品類策略矩陣</h2>
+              <div class="section-note">X 軸為成長率，Y 軸為預測占比，泡泡大小為下滑貢獻，顏色為短期趨勢。</div>
+            </div>
+          </div>
+          <div id="matrixChart" class="chart"></div>
+        </article>
+      </section>
+
+      <!-- Row 4 -->
+      <section class="card section-card">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">品類策略表與建議行動</h2>
+            <div class="section-note">表格支援欄位排序與目前畫面下載 CSV。</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="strategyTable"></table>
+        </div>
+      </section>
+    </section>
+
+    <!-- Category Page -->
+    <section id="category" class="page">
+      <section class="grid-2 equal">
+        <article class="card section-card">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">指標切換比較</h2>
+              <div class="section-note">可用上方「指標切換」快速比較銷售額、成長率、預測占比與下滑貢獻。</div>
+            </div>
+          </div>
+          <div id="metricChart" class="chart"></div>
+        </article>
+
+        <article class="card section-card">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">優先行動地圖</h2>
+              <div class="section-note">把品類轉換成高階主管可直接決策的行動優先順序。</div>
+            </div>
+          </div>
+          <div id="actionCards" class="action-grid"></div>
+        </article>
+      </section>
+    </section>
+
+    <!-- Model Page -->
+    <section id="model" class="page">
+      <section class="model-grid">
+        <article class="card section-card">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">模型表現與可信度提示</h2>
+              <div class="section-note">若正式輸出 model_metrics，請將 WMAPE / MAE / RMSE 寫入下方欄位。</div>
+            </div>
+          </div>
+
+          <div class="info-list">
+            <div class="info-row"><span>模型</span><strong>LGBMRegressor</strong></div>
+            <div class="info-row"><span>預測頻率</span><strong>月頻率 / 下一季 3 個月</strong></div>
+            <div class="info-row"><span>模型 WMAPE</span><strong><span class="tag missing">資料待補</span></strong></div>
+            <div class="info-row"><span>模型可信度</span><strong><span class="tag warning">需補 model_metrics 後判讀</span></strong></div>
+            <div class="info-row"><span>區間資料</span><strong>next_q_summary 已提供 80% / 95%</strong></div>
+            <div class="info-row"><span>注意</span><strong>目前未提供正式企業目標值</strong></div>
+          </div>
+        </article>
+
+        <article class="card section-card">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">下一季預測區間摘要</h2>
+              <div class="section-note">依 next_q_summary 顯示各品類季度預測值與信賴區間。</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="intervalTable"></table>
+          </div>
+        </article>
+      </section>
+    </section>
+
+    <!-- Raw Data Page -->
+    <section id="raw" class="page">
+      <article class="card section-card">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">原始資料 / 月度彙整資料</h2>
+            <div class="section-note">
+              此 HTML 內嵌的是由 lifestyle_retail_sales_data.csv 彙整出的「月 × 品類」銷售資料。若要檢視 9,800 筆原始明細，可在下方載入本機 CSV，前端會預覽前 200 筆。
+            </div>
+          </div>
+        </div>
+
+        <div class="raw-tools">
+          <input class="control" type="file" id="rawFileInput" accept=".csv" />
+          <span class="tag missing" id="rawStatus">目前顯示月度彙整資料</span>
+        </div>
+
+        <div class="table-wrap">
+          <table id="rawTable"></table>
+        </div>
+      </article>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+      資料來源：lifestyle_retail_sales_data.csv、final_result、next_q_summary、growth_summary、trend_summary。模型邏輯參考 01_銷售需求預測.py。注意事項：本儀表板未自行創造企業正式目標值；若未輸入自訂季度目標，所有達成率皆以「上季實績」作為基準。model_metrics / WMAPE 未提供時，模型可信度顯示為「資料待補」。
+    </footer>
+  </main>
+
+  <script>
+    /******************************************************************
+     * 1) Data Layer
+     ******************************************************************/
+
+    const monthlyActualCsv = `ds,unique_id,y
+2022-01-31,Daily Essentials,4596.04
+2022-01-31,Home Living,6365.51
+2022-01-31,Smart Lifestyle,3310.07
+2022-02-28,Daily Essentials,1029.29
+2022-02-28,Home Living,1830.04
+2022-02-28,Smart Lifestyle,1690.01
+2022-03-31,Daily Essentials,8142.1
+2022-03-31,Home Living,14593.94
+2022-03-31,Smart Lifestyle,33833.5
+2022-04-30,Daily Essentials,10745.34
+2022-04-30,Home Living,8141.36
+2022-04-30,Smart Lifestyle,9336.17
+2022-05-31,Daily Essentials,6804.51
+2022-05-31,Home Living,7086.76
+2022-05-31,Smart Lifestyle,9978.27
+2022-06-30,Daily Essentials,12331.38
+2022-06-30,Home Living,13436.71
+2022-06-30,Smart Lifestyle,8763.55
+2022-07-31,Daily Essentials,14823.62
+2022-07-31,Home Living,11099.07
+2022-07-31,Smart Lifestyle,8174.16
+2022-08-31,Daily Essentials,10671.21
+2022-08-31,Home Living,7338.24
+2022-08-31,Smart Lifestyle,9279.02
+2022-09-30,Daily Essentials,26254.37
+2022-09-30,Home Living,24127.35
+2022-09-30,Smart Lifestyle,32451.93
+2022-10-31,Daily Essentials,6877.9
+2022-10-31,Home Living,12622.57
+2022-10-31,Smart Lifestyle,12430.07
+2022-11-30,Daily Essentials,25298.93
+2022-11-30,Home Living,22225.61
+2022-11-30,Smart Lifestyle,31787.69
+2022-12-31,Daily Essentials,16012.76
+2022-12-31,Home Living,31360.2
+2022-12-31,Smart Lifestyle,21780.3
+2023-01-31,Daily Essentials,1748.44
+2023-01-31,Home Living,12011.91
+2023-01-31,Smart Lifestyle,4907.89
+2023-02-28,Daily Essentials,5213.66
+2023-02-28,Home Living,3286.31
+2023-02-28,Smart Lifestyle,3699.83
+2023-03-31,Daily Essentials,13300.8
+2023-03-31,Home Living,9124.88
+2023-03-31,Smart Lifestyle,10612.71
+2023-04-30,Daily Essentials,12270.27
+2023-04-30,Home Living,10899.88
+2023-04-30,Smart Lifestyle,11877.01
+2023-05-31,Daily Essentials,8667.36
+2023-05-31,Home Living,9606.12
+2023-05-31,Smart Lifestyle,12275.62
+2023-06-30,Daily Essentials,9152.36
+2023-06-30,Home Living,7748.68
+2023-06-30,Smart Lifestyle,6866.66
+2023-07-31,Daily Essentials,4600.82
+2023-07-31,Home Living,14079.06
+2023-07-31,Smart Lifestyle,10951.85
+2023-08-31,Daily Essentials,11512.58
+2023-08-31,Home Living,10068.76
+2023-08-31,Smart Lifestyle,16158.18
+2023-09-30,Daily Essentials,18496.81
+2023-09-30,Home Living,25957.88
+2023-09-30,Smart Lifestyle,20068.76
+2023-10-31,Daily Essentials,8285.35
+2023-10-31,Home Living,12144.01
+2023-10-31,Smart Lifestyle,11398.4
+2023-11-30,Daily Essentials,20535.7
+2023-11-30,Home Living,31489.12
+2023-11-30,Smart Lifestyle,25255.98
+2023-12-31,Daily Essentials,15671.04
+2023-12-31,Home Living,24090.64
+2023-12-31,Smart Lifestyle,37413.35
+2024-01-31,Daily Essentials,5193.4
+2024-01-31,Home Living,7949.81
+2024-01-31,Smart Lifestyle,6049.85
+2024-02-29,Daily Essentials,6797.39
+2024-02-29,Home Living,4115.46
+2024-02-29,Smart Lifestyle,13156.38
+2024-03-31,Daily Essentials,17293.69
+2024-03-31,Home Living,12895.33
+2024-03-31,Smart Lifestyle,23091.6
+2024-04-30,Daily Essentials,10485.98
+2024-04-30,Home Living,13960.77
+2024-04-30,Smart Lifestyle,16409.61
+2024-05-31,Daily Essentials,12707.44
+2024-05-31,Home Living,15541.68
+2024-05-31,Smart Lifestyle,30550.75
+2024-06-30,Daily Essentials,10721.03
+2024-06-30,Home Living,13130.43
+2024-06-30,Smart Lifestyle,17739.07
+2024-07-31,Daily Essentials,12805.02
+2024-07-31,Home Living,13193.5
+2024-07-31,Smart Lifestyle,13811.02
+2024-08-31,Daily Essentials,8850.22
+2024-08-31,Home Living,12774.69
+2024-08-31,Smart Lifestyle,10412.63
+2024-09-30,Daily Essentials,22802.09
+2024-09-30,Home Living,28288.78
+2024-09-30,Smart Lifestyle,20924.02
+2024-10-31,Daily Essentials,16237.63
+2024-10-31,Home Living,12507.67
+2024-10-31,Smart Lifestyle,33654.31
+2024-11-30,Daily Essentials,19882.4
+2024-11-30,Home Living,33493.78
+2024-11-30,Smart Lifestyle,29457.0
+2024-12-31,Daily Essentials,36378.65
+2024-12-31,Home Living,38620.88
+2024-12-31,Smart Lifestyle,23565.39
+2025-01-31,Daily Essentials,21601.79
+2025-01-31,Home Living,6293.59
+2025-01-31,Smart Lifestyle,17971.75
+2025-02-28,Daily Essentials,7362.86
+2025-02-28,Home Living,7303.61
+2025-02-28,Smart Lifestyle,6316.86
+2025-03-31,Daily Essentials,14335.36
+2025-03-31,Home Living,11671.65
+2025-03-31,Smart Lifestyle,37002.03
+2025-04-30,Daily Essentials,14163.17
+2025-04-30,Home Living,9695.6
+2025-04-30,Smart Lifestyle,13036.08
+2025-05-31,Daily Essentials,13502.87
+2025-05-31,Home Living,17956.51
+2025-05-31,Smart Lifestyle,14210.43
+2025-06-30,Daily Essentials,14145.46
+2025-06-30,Home Living,18278.67
+2025-06-30,Smart Lifestyle,18249.16
+2025-07-31,Daily Essentials,10159.91
+2025-07-31,Home Living,12311.13
+2025-07-31,Smart Lifestyle,25042.51
+2025-08-31,Daily Essentials,29710.16
+2025-08-31,Home Living,16737.78
+2025-08-31,Smart Lifestyle,19220.78
+2025-09-30,Daily Essentials,31463.63
+2025-09-30,Home Living,30074.58
+2025-09-30,Smart Lifestyle,28300.5
+2025-10-31,Daily Essentials,22529.66
+2025-10-31,Home Living,23349.42
+2025-10-31,Smart Lifestyle,35783.78
+2025-11-30,Daily Essentials,31237.83
+2025-11-30,Home Living,39386.14
+2025-11-30,Smart Lifestyle,52951.31
+2025-12-31,Daily Essentials,29732.46
+2025-12-31,Home Living,33561.24
+2025-12-31,Smart Lifestyle,24034.26`;
+
+    const monthlyActual = monthlyActualCsv.trim().split("\n").slice(1).map(line => {
+      const [ds, unique_id, y] = line.split(",");
+      return { ds, unique_id, y: Number(y) };
+    });
+
+    const finalResult = [
+      { unique_id: "Daily Essentials", last_q_sales: 83499.95, next_q_pred_sales: 50469.863857, pred_share: 0.353786, growth_amount: -33030.086143, growth_rate: -0.395570, growth_contribution: 0.220333, q_trend_rate: -0.579599, trend_label: "下降" },
+      { unique_id: "Smart Lifestyle", last_q_sales: 112769.35, next_q_pred_sales: 55809.762478, pred_share: 0.391218, growth_amount: -56959.587522, growth_rate: -0.505098, growth_contribution: 0.379959, q_trend_rate: 0.257733, trend_label: "上升" },
+      { unique_id: "Home Living", last_q_sales: 96296.80, next_q_pred_sales: 36376.656564, pred_share: 0.254995, growth_amount: -59920.143436, growth_rate: -0.622244, growth_contribution: 0.399708, q_trend_rate: 0.067610, trend_label: "上升" }
+    ];
+
+    const nextQSummary = [
+      { unique_id: "Smart Lifestyle", next_q_pred_sales: 55809.762478, pred_lower_80: 26895.687556, pred_upper_80: 84723.837400, pred_lower_95: 19853.730215, pred_upper_95: 91765.794742, pred_share: 0.391218 },
+      { unique_id: "Daily Essentials", next_q_pred_sales: 50469.863857, pred_lower_80: 31799.371285, pred_upper_80: 69140.356429, pred_lower_95: 26885.510299, pred_upper_95: 74054.217415, pred_share: 0.353786 },
+      { unique_id: "Home Living", next_q_pred_sales: 36376.656564, pred_lower_80: 20684.011267, pred_upper_80: 52069.301861, pred_lower_95: 18019.303963, pred_upper_95: 54734.009165, pred_share: 0.254995 }
+    ];
+
+    const monthlyForecast = [
+      { ds: "2026-01-31", unique_id: "Daily Essentials", forecast: 27375.461822, lo80: 17248.361855, hi80: 37502.561789, lo95: 14583.024492, hi95: 40167.899152 },
+      { ds: "2026-02-28", unique_id: "Daily Essentials", forecast: 11585.723028, lo80: 7299.776144, hi80: 15871.669912, lo95: 6171.763741, hi95: 16999.682315 },
+      { ds: "2026-03-31", unique_id: "Daily Essentials", forecast: 11508.679007, lo80: 7251.233286, hi80: 15766.124728, lo95: 6130.722065, hi95: 16886.635949 },
+      { ds: "2026-01-31", unique_id: "Home Living", forecast: 13748.935274, lo80: 7817.736949, hi80: 19680.133599, lo95: 6810.583140, hi95: 20687.287408 },
+      { ds: "2026-02-28", unique_id: "Home Living", forecast: 7949.226300, lo80: 4519.983470, hi80: 11378.469130, lo95: 3937.677030, hi95: 11960.775570 },
+      { ds: "2026-03-31", unique_id: "Home Living", forecast: 14678.494990, lo80: 8346.290848, hi80: 21010.699132, lo95: 7271.043794, hi95: 22085.946186 },
+      { ds: "2026-01-31", unique_id: "Smart Lifestyle", forecast: 19587.809984, lo80: 9439.703626, hi80: 29735.916342, lo95: 6968.155349, hi95: 32207.464620 },
+      { ds: "2026-02-28", unique_id: "Smart Lifestyle", forecast: 11585.723028, lo80: 5583.359843, hi80: 17588.086213, lo95: 4121.497909, hi95: 19049.948147 },
+      { ds: "2026-03-31", unique_id: "Smart Lifestyle", forecast: 24636.229466, lo80: 11872.624087, hi80: 37399.834845, lo95: 8764.076957, hi95: 40508.381975 }
+    ];
+
+    const COLORS = {
+      ink: "#0F172A",
+      muted: "#64748B",
+      line: "#E2E8F0",
+      forecast: "#14B8A6",
+      positive: "#22C55E",
+      warning: "#F59E0B",
+      danger: "#EF4444",
+      blue: "#2563EB"
+    };
+
+    const totals = {
+      last: sum(finalResult, "last_q_sales"),
+      next: sum(finalResult, "next_q_pred_sales")
+    };
+    totals.gap = totals.next - totals.last;
+    totals.growthRate = totals.gap / totals.last;
+    totals.baselineAchievement = totals.next / totals.last;
+
+    let currentStrategyRows = [];
+    let currentRawRows = [];
+    let currentRawHeaders = [];
+
+    /******************************************************************
+     * 2) Utility Functions
+     ******************************************************************/
+
+    function sum(rows, key) {
+      return rows.reduce((acc, r) => acc + Number(r[key] || 0), 0);
+    }
+
+    function fmtK(value) {
+      if (value === null || value === undefined || Number.isNaN(value)) return "資料待補";
+      const sign = value < 0 ? "-" : "";
+      const abs = Math.abs(value);
+      if (abs >= 1000000) return `${sign}${(abs / 1000000).toFixed(1)}M`;
+      if (abs >= 1000) return `${sign}${(abs / 1000).toFixed(1)}K`;
+      return `${sign}${abs.toFixed(0)}`;
+    }
+
+    function fmtMoney(value) {
+      if (value === null || value === undefined || Number.isNaN(value)) return "資料待補";
+      return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value);
+    }
+
+    function fmtPct(value, digits = 1) {
+      if (value === null || value === undefined || Number.isNaN(value)) return "資料待補";
+      return `${(value * 100).toFixed(digits)}%`;
+    }
+
+    function byCategory(rows, category) {
+      return category === "All" ? rows : rows.filter(r => r.unique_id === category);
+    }
+
+    function aggregateByDate(rows, valueKey, category = "All") {
+      const filtered = byCategory(rows, category);
+      const map = new Map();
+
+      filtered.forEach(r => {
+        if (!map.has(r.ds)) {
+          map.set(r.ds, { ds: r.ds, value: 0, lo80: 0, hi80: 0, lo95: 0, hi95: 0 });
+        }
+
+        const item = map.get(r.ds);
+        item.value += Number(r[valueKey] || 0);
+        item.lo80 += Number(r.lo80 || 0);
+        item.hi80 += Number(r.hi80 || 0);
+        item.lo95 += Number(r.lo95 || 0);
+        item.hi95 += Number(r.hi95 || 0);
+      });
+
+      return [...map.values()].sort((a, b) => a.ds.localeCompare(b.ds));
+    }
+
+    function getStrategy(row) {
+      const topShare = finalResult.reduce((a, b) => a.pred_share > b.pred_share ? a : b);
+      const maxContrib = finalResult.reduce((a, b) => a.growth_contribution > b.growth_contribution ? a : b);
+      const lowestGrowth = finalResult.reduce((a, b) => a.growth_rate < b.growth_rate ? a : b);
+
+      if (row.unique_id === "Daily Essentials" && row.q_trend_rate < -0.05) {
+        return {
+          tag: "短期警戒",
+          cls: "warning",
+          suggestion: "檢查促銷節奏、庫存水位與基本盤需求，避免日常用品基本盤在下季前段快速轉弱。"
+        };
+      }
+
+      if (row.unique_id === "Smart Lifestyle" && row.unique_id === topShare.unique_id && row.growth_rate < 0) {
+        return {
+          tag: "核心修復",
+          cls: "teal",
+          suggestion: "此品類仍是下一季最大銷售來源，但較上季明顯下滑；建議加強資源配置並優先補回上季缺口。"
+        };
+      }
+
+      if (row.unique_id === "Home Living" && (row.unique_id === maxContrib.unique_id || row.unique_id === lowestGrowth.unique_id)) {
+        return {
+          tag: "優先止跌",
+          cls: "danger",
+          suggestion: "優先檢查商品組合、通路活動與需求異常原因，將其列為下季止跌的第一優先。"
+        };
+      }
+
+      return {
+        tag: "持續觀察",
+        cls: "missing",
+        suggestion: "維持追蹤，待補充正式目標值與模型可信度後再調整資源排序。"
+      };
+    }
+
+    function plotLayout(title = "") {
+      return {
+        title: { text: title, font: { size: 14, family: "Noto Sans TC" } },
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "#FFFFFF",
+        margin: { l: 54, r: 24, t: 34, b: 54 },
+        font: { family: "Inter, Noto Sans TC", color: COLORS.ink },
+        hovermode: "x unified",
+        legend: {
+          orientation: "h",
+          y: 1.08,
+          x: 0,
+          font: { size: 11 }
+        },
+        xaxis: {
+          gridcolor: "#EEF2F7",
+          zeroline: false
+        },
+        yaxis: {
+          gridcolor: "#EEF2F7",
+          zeroline: false,
+          tickformat: ",.0f"
+        }
+      };
+    }
+
+    function plotConfig() {
+      return {
+        responsive: true,
+        displaylogo: false,
+        modeBarButtonsToRemove: ["lasso2d", "select2d"]
+      };
+    }
+
+    /******************************************************************
+     * 3) KPI / Summary / Alerts
+     ******************************************************************/
+
+    function renderKPIs() {
+      const topShare = finalResult.reduce((a, b) => a.pred_share > b.pred_share ? a : b);
+      const riskCat = finalResult.reduce((a, b) => a.growth_contribution > b.growth_contribution ? a : b);
+      const trendCounts = {
+        up: finalResult.filter(r => r.trend_label === "上升").length,
+        down: finalResult.filter(r => r.trend_label === "下降").length,
+        flat: finalResult.filter(r => r.trend_label === "持平").length
+      };
+
+      document.getElementById("kpiNextSales").textContent = fmtK(totals.next);
+      document.getElementById("kpiLastSales").textContent = fmtK(totals.last);
+      document.getElementById("kpiGap").textContent = fmtK(totals.gap);
+      document.getElementById("kpiGrowthRate").textContent = fmtPct(totals.growthRate);
+      document.getElementById("kpiTopShare").textContent = `${topShare.unique_id} / ${fmtPct(topShare.pred_share)}`;
+      document.getElementById("kpiRiskCat").textContent = `${riskCat.unique_id} / ${fmtPct(riskCat.growth_contribution)}`;
+      document.getElementById("kpiTrendCount").textContent = `上升 ${trendCounts.up}｜下降 ${trendCounts.down}｜持平 ${trendCounts.flat}`;
+
+      updateAchievement();
+    }
+
+    function updateAchievement() {
+      const input = document.getElementById("goalInput");
+      const goal = Number(input.value);
+      const note = document.getElementById("kpiAchievementNote");
+      const kpi = document.getElementById("kpiAchievement");
+
+      if (goal && goal > 0) {
+        kpi.textContent = fmtPct(totals.next / goal);
+        note.textContent = `以使用者輸入季度目標 ${fmtK(goal)} 計算。`;
+      } else {
+        kpi.textContent = fmtPct(totals.baselineAchievement);
+        note.textContent = "未提供正式企業目標，預設以 next_q_pred_sales / last_q_sales 計算。";
+      }
+    }
+
+    function renderExecutiveSummary() {
+      const maxContrib = finalResult.reduce((a, b) => a.growth_contribution > b.growth_contribution ? a : b);
+      const secondContrib = [...finalResult].sort((a, b) => b.growth_contribution - a.growth_contribution)[1];
+      const combined = maxContrib.growth_contribution + secondContrib.growth_contribution;
+      const allNegative = finalResult.every(r => r.growth_rate < 0);
+      const downCats = finalResult.filter(r => r.trend_label === "下降").map(r => r.unique_id).join("、");
+
+      const text = `下一季預測總銷售為 ${fmtK(totals.next)}，較上季 ${fmtK(totals.last)} 下滑約 ${fmtPct(Math.abs(totals.growthRate))}，顯示整體銷售動能明顯轉弱。${allNegative ? "三個品類皆低於上季，" : ""}其中 ${maxContrib.unique_id} 與 ${secondContrib.unique_id} 合計貢獻約 ${fmtPct(combined)} 的下滑幅度，是下季策略調整的主要焦點。短期趨勢面，${downCats || "無品類"} 呈現下降，需優先檢查促銷節奏、庫存與需求變化。`;
+
+      document.getElementById("executiveSummary").textContent = text;
+    }
+
+    function renderAlerts() {
+      const container = document.getElementById("alerts");
+      const maxContrib = finalResult.reduce((a, b) => a.growth_contribution > b.growth_contribution ? a : b);
+      const lowestGrowth = finalResult.reduce((a, b) => a.growth_rate < b.growth_rate ? a : b);
+      const downTrend = finalResult.filter(r => r.trend_label === "下降").map(r => r.unique_id);
+      const allNegative = finalResult.every(r => r.growth_rate < 0);
+
+      const alerts = [];
+
+      if (totals.growthRate < -0.2) {
+        alerts.push({
+          level: "danger",
+          title: "整體大幅下滑",
+          body: `下一季預測較上季下滑 ${fmtPct(Math.abs(totals.growthRate))}，需進入季度策略修正。`
+        });
+      }
+
+      if (allNegative) {
+        alerts.push({
+          level: "danger",
+          title: "品類全面負成長",
+          body: "三個品類的下一季預測皆低於上季，代表不是單一品類問題，而是整體動能轉弱。"
+        });
+      }
+
+      alerts.push({
+        level: "danger",
+        title: "最大風險品類",
+        body: `${maxContrib.unique_id} 貢獻 ${fmtPct(maxContrib.growth_contribution)} 的下滑幅度，且成長率為 ${fmtPct(maxContrib.growth_rate)}。`
+      });
+
+      alerts.push({
+        level: "warning",
+        title: "最低成長率品類",
+        body: `${lowestGrowth.unique_id} 成長率最低，為 ${fmtPct(lowestGrowth.growth_rate)}，建議優先釐清需求異常與通路活動。`
+      });
+
+      alerts.push({
+        level: downTrend.length ? "warning" : "good",
+        title: "短期趨勢下降品類",
+        body: downTrend.length ? `${downTrend.join("、")} 的 q_trend_rate 低於 -5%，需列入短期警戒。` : "目前無短期趨勢下降品類。"
+      });
+
+      container.innerHTML = alerts.map(a => `
+        <div class="alert">
+          <span class="dot ${a.level === "danger" ? "danger" : a.level === "good" ? "good" : ""}"></span>
+          <div>
+            <strong>${a.title}</strong>
+            <p>${a.body}</p>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    /******************************************************************
+     * 4) Charts
+     ******************************************************************/
+
+    function renderForecastChart() {
+      const category = document.getElementById("categoryFilter").value;
+      const interval = document.getElementById("intervalSwitch").value;
+      const actual = aggregateByDate(monthlyActual, "y", category);
+      const forecast = aggregateByDate(monthlyForecast, "forecast", category);
+
+      const traces = [
+        {
+          type: "scatter",
+          mode: "lines",
+          name: "Actual Sales",
+          x: actual.map(d => d.ds),
+          y: actual.map(d => d.value),
+          line: { color: COLORS.blue, width: 2 },
+          hovertemplate: "%{x}<br>Actual：%{y:,.0f}<extra></extra>"
+        }
+      ];
+
+      if (interval !== "none") {
+        const loKey = interval === "80" ? "lo80" : "lo95";
+        const hiKey = interval === "80" ? "hi80" : "hi95";
+
+        traces.push({
+          type: "scatter",
+          mode: "lines",
+          name: `${interval}% Upper`,
+          x: forecast.map(d => d.ds),
+          y: forecast.map(d => d[hiKey]),
+          line: { width: 0 },
+          hoverinfo: "skip",
+          showlegend: false
+        });
+
+        traces.push({
+          type: "scatter",
+          mode: "lines",
+          name: `${interval}% 信賴區間`,
+          x: forecast.map(d => d.ds),
+          y: forecast.map(d => d[loKey]),
+          line: { width: 0 },
+          fill: "tonexty",
+          fillcolor: interval === "80" ? "rgba(20,184,166,.22)" : "rgba(20,184,166,.13)",
+          hovertemplate: "%{x}<br>Lower：%{y:,.0f}<extra></extra>"
+        });
+      }
+
+      traces.push({
+        type: "scatter",
+        mode: "lines+markers",
+        name: "Forecast",
+        x: forecast.map(d => d.ds),
+        y: forecast.map(d => d.value),
+        line: { color: COLORS.forecast, width: 3, dash: "dash" },
+        marker: { size: 8, color: COLORS.forecast },
+        hovertemplate: "%{x}<br>Forecast：%{y:,.0f}<extra></extra>"
+      });
+
+      const layout = plotLayout(category === "All" ? "總銷售趨勢" : `${category} 趨勢`);
+      layout.shapes = [{
+        type: "rect",
+        xref: "x",
+        yref: "paper",
+        x0: "2026-01-01",
+        x1: "2026-03-31",
+        y0: 0,
+        y1: 1,
+        fillcolor: "rgba(20,184,166,.06)",
+        line: { width: 0 },
+        layer: "below"
+      }];
+
+      Plotly.react("forecastChart", traces, layout, plotConfig());
+    }
+
+    function renderWaterfallChart() {
+      const category = document.getElementById("categoryFilter").value;
+      let traces;
+
+      if (category === "All") {
+        const rows = finalResult;
+        traces = [{
+          type: "waterfall",
+          orientation: "v",
+          measure: ["absolute", ...rows.map(() => "relative"), "total"],
+          x: ["上季實績", ...rows.map(r => r.unique_id), "下一季預測"],
+          y: [totals.last, ...rows.map(r => r.growth_amount), 0],
+          text: [fmtK(totals.last), ...rows.map(r => fmtK(r.growth_amount)), fmtK(totals.next)],
+          textposition: "outside",
+          connector: { line: { color: "#CBD5E1", width: 1 } },
+          decreasing: { marker: { color: COLORS.danger } },
+          increasing: { marker: { color: COLORS.positive } },
+          totals: { marker: { color: COLORS.ink } },
+          hovertemplate: "%{x}<br>%{y:,.0f}<extra></extra>"
+        }];
+      } else {
+        const r = finalResult.find(d => d.unique_id === category);
+        traces = [{
+          type: "waterfall",
+          orientation: "v",
+          measure: ["absolute", "relative", "total"],
+          x: ["上季實績", "銷售差距", "下一季預測"],
+          y: [r.last_q_sales, r.growth_amount, 0],
+          text: [fmtK(r.last_q_sales), fmtK(r.growth_amount), fmtK(r.next_q_pred_sales)],
+          textposition: "outside",
+          connector: { line: { color: "#CBD5E1", width: 1 } },
+          decreasing: { marker: { color: COLORS.danger } },
+          increasing: { marker: { color: COLORS.positive } },
+          totals: { marker: { color: COLORS.ink } },
+          hovertemplate: "%{x}<br>%{y:,.0f}<extra></extra>"
+        }];
+      }
+
+      const layout = plotLayout("");
+      layout.yaxis.title = "Sales";
+      Plotly.react("waterfallChart", traces, layout, plotConfig());
+    }
+
+    function renderMatrixChart() {
+      const category = document.getElementById("categoryFilter").value;
+      const rows = byCategory(finalResult, category);
+
+      const colorMap = { "上升": COLORS.positive, "下降": COLORS.danger, "持平": COLORS.warning };
+
+      const trace = {
+        type: "scatter",
+        mode: "markers+text",
+        x: rows.map(r => r.growth_rate * 100),
+        y: rows.map(r => r.pred_share * 100),
+        text: rows.map(r => r.unique_id),
+        textposition: "top center",
+        marker: {
+          size: rows.map(r => 28 + r.growth_contribution * 90),
+          color: rows.map(r => colorMap[r.trend_label] || COLORS.warning),
+          opacity: .78,
+          line: { color: "#FFFFFF", width: 2 }
+        },
+        customdata: rows.map(r => [fmtPct(r.growth_rate), fmtPct(r.pred_share), fmtPct(r.growth_contribution), r.trend_label]),
+        hovertemplate: "%{text}<br>成長率：%{customdata[0]}<br>預測占比：%{customdata[1]}<br>下滑貢獻：%{customdata[2]}<br>趨勢：%{customdata[3]}<extra></extra>"
+      };
+
+      const layout = plotLayout("");
+      layout.xaxis.title = "Growth Rate";
+      layout.yaxis.title = "Predicted Share";
+      layout.xaxis.ticksuffix = "%";
+      layout.yaxis.ticksuffix = "%";
+      layout.shapes = [
+        { type: "line", x0: 0, x1: 0, y0: 0, y1: 45, line: { color: "#CBD5E1", dash: "dot" } }
+      ];
+
+      Plotly.react("matrixChart", [trace], layout, plotConfig());
+    }
+
+    function renderMetricChart() {
+      const metric = document.getElementById("metricSwitch").value;
+      const category = document.getElementById("categoryFilter").value;
+      const rows = byCategory(finalResult, category);
+
+      const labelMap = {
+        next_q_pred_sales: "下一季預測銷售",
+        growth_rate: "較上季成長率",
+        pred_share: "預測占比",
+        growth_contribution: "下滑貢獻"
+      };
+
+      const isPct = metric !== "next_q_pred_sales";
+      const y = rows.map(r => isPct ? r[metric] * 100 : r[metric]);
+      const colors = rows.map(r => metric === "next_q_pred_sales" ? COLORS.forecast : r[metric] < 0 ? COLORS.danger : COLORS.ink);
+
+      const trace = {
+        type: "bar",
+        x: rows.map(r => r.unique_id),
+        y,
+        marker: { color: colors, opacity: .88 },
+        text: rows.map(r => isPct ? `${(r[metric] * 100).toFixed(1)}%` : fmtK(r[metric])),
+        textposition: "outside",
+        hovertemplate: "%{x}<br>%{y:,.1f}<extra></extra>"
+      };
+
+      const layout = plotLayout(labelMap[metric]);
+      layout.yaxis.ticksuffix = isPct ? "%" : "";
+      Plotly.react("metricChart", [trace], layout, plotConfig());
+    }
+
+    /******************************************************************
+     * 5) Tables
+     ******************************************************************/
+
+    function renderStrategyTable(sortKey = null, desc = false) {
+      const category = document.getElementById("categoryFilter").value;
+      let rows = byCategory(finalResult, category).map(r => {
+        const s = getStrategy(r);
+        return { ...r, strategy_tag: s.tag, strategy_class: s.cls, suggestion: s.suggestion };
+      });
+
+      if (sortKey) {
+        rows = rows.sort((a, b) => {
+          const va = a[sortKey], vb = b[sortKey];
+          if (typeof va === "number" && typeof vb === "number") return desc ? vb - va : va - vb;
+          return desc ? String(vb).localeCompare(String(va)) : String(va).localeCompare(String(vb));
+        });
+      }
+
+      currentStrategyRows = rows;
+
+      const headers = [
+        ["unique_id", "品類"],
+        ["last_q_sales", "上季實績"],
+        ["next_q_pred_sales", "下季預測"],
+        ["pred_share", "預測占比"],
+        ["growth_amount", "銷售差距"],
+        ["growth_rate", "成長率"],
+        ["growth_contribution", "下滑貢獻"],
+        ["q_trend_rate", "短期趨勢率"],
+        ["trend_label", "趨勢"],
+        ["strategy_tag", "策略標籤"],
+        ["suggestion", "策略建議"]
+      ];
+
+      const table = document.getElementById("strategyTable");
+      table.innerHTML = `
+        <thead>
+          <tr>${headers.map(([key, label]) => `<th data-key="${key}">${label}</th>`).join("")}</tr>
+        </thead>
+        <tbody>
+          ${rows.map(r => `
+            <tr>
+              <td><strong>${r.unique_id}</strong></td>
+              <td class="num">${fmtMoney(r.last_q_sales)}</td>
+              <td class="num">${fmtMoney(r.next_q_pred_sales)}</td>
+              <td class="num">${fmtPct(r.pred_share)}</td>
+              <td class="num delta-down">${fmtMoney(r.growth_amount)}</td>
+              <td class="num delta-down">${fmtPct(r.growth_rate)}</td>
+              <td class="num">${fmtPct(r.growth_contribution)}</td>
+              <td class="num ${r.q_trend_rate < 0 ? "delta-down" : "delta-up"}">${fmtPct(r.q_trend_rate)}</td>
+              <td><span class="tag ${r.trend_label === "下降" ? "danger" : "good"}">${r.trend_label}</span></td>
+              <td><span class="tag ${r.strategy_class}">${r.strategy_tag}</span></td>
+              <td>${r.suggestion}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      `;
+
+      table.querySelectorAll("th").forEach(th => {
+        th.addEventListener("click", () => {
+          const key = th.dataset.key;
+          const nextDesc = table.dataset.sortKey === key ? table.dataset.sortDesc !== "true" : true;
+          table.dataset.sortKey = key;
+          table.dataset.sortDesc = nextDesc;
+          renderStrategyTable(key, nextDesc);
+        });
+      });
+    }
+
+    function renderIntervalTable() {
+      const headers = [
+        ["unique_id", "品類"],
+        ["next_q_pred_sales", "下季預測"],
+        ["pred_lower_80", "80% 下界"],
+        ["pred_upper_80", "80% 上界"],
+        ["pred_lower_95", "95% 下界"],
+        ["pred_upper_95", "95% 上界"],
+        ["pred_share", "預測占比"]
+      ];
+
+      const table = document.getElementById("intervalTable");
+      table.innerHTML = `
+        <thead><tr>${headers.map(([, label]) => `<th>${label}</th>`).join("")}</tr></thead>
+        <tbody>
+          ${nextQSummary.map(r => `
+            <tr>
+              <td><strong>${r.unique_id}</strong></td>
+              <td class="num">${fmtMoney(r.next_q_pred_sales)}</td>
+              <td class="num">${fmtMoney(r.pred_lower_80)}</td>
+              <td class="num">${fmtMoney(r.pred_upper_80)}</td>
+              <td class="num">${fmtMoney(r.pred_lower_95)}</td>
+              <td class="num">${fmtMoney(r.pred_upper_95)}</td>
+              <td class="num">${fmtPct(r.pred_share)}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      `;
+    }
+
+    function renderRawTable(rows = monthlyActual, headers = ["ds", "unique_id", "y"]) {
+      currentRawRows = rows;
+      currentRawHeaders = headers;
+
+      const table = document.getElementById("rawTable");
+      const previewRows = rows.slice(0, 200);
+
+      table.innerHTML = `
+        <thead><tr>${headers.map(h => `<th>${h}</th>`).join("")}</tr></thead>
+        <tbody>
+          ${previewRows.map(r => `
+            <tr>
+              ${headers.map(h => {
+                const value = r[h] ?? "";
+                const isNum = !Number.isNaN(Number(value)) && String(value).trim() !== "";
+                return `<td class="${isNum ? "num" : ""}">${isNum ? fmtMoney(Number(value)) : value}</td>`;
+              }).join("")}
+            </tr>
+          `).join("")}
+        </tbody>
+      `;
+    }
+
+    /******************************************************************
+     * 6) Action Cards / Downloads / PDF
+     ******************************************************************/
+
+    function renderActionCards() {
+      const container = document.getElementById("actionCards");
+      container.innerHTML = finalResult.map(r => {
+        const s = getStrategy(r);
+        return `
+          <article class="action-card">
+            <span class="tag ${s.cls}">${s.tag}</span>
+            <h4>${r.unique_id}</h4>
+            <p>${s.suggestion}</p>
+            <p style="margin-top:8px;">
+              下季預測 <strong>${fmtK(r.next_q_pred_sales)}</strong>；
+              成長率 <strong class="delta-down">${fmtPct(r.growth_rate)}</strong>；
+              預測占比 <strong>${fmtPct(r.pred_share)}</strong>。
+            </p>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function downloadCsv(filename, rows) {
+      if (!rows || !rows.length) {
+        alert("目前沒有可下載的資料。");
+        return;
+      }
+
+      const headers = Object.keys(rows[0]);
+      const csv = [
+        headers.join(","),
+        ...rows.map(r => headers.map(h => {
+          const val = r[h] ?? "";
+          return `"${String(val).replaceAll('"', '""')}"`;
+        }).join(","))
+      ].join("\n");
+
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadActiveTable() {
+      const activeTab = document.querySelector(".tab.active").dataset.tab;
+      if (activeTab === "raw") {
+        downloadCsv("raw_or_monthly_data.csv", currentRawRows);
+      } else if (activeTab === "model") {
+        downloadCsv("next_q_interval_summary.csv", nextQSummary);
+      } else {
+        downloadCsv("category_strategy_table.csv", currentStrategyRows);
+      }
+    }
+
+    function downloadChart() {
+      const activeTab = document.querySelector(".tab.active").dataset.tab;
+      const chartId = activeTab === "category" ? "metricChart" : "forecastChart";
+      Plotly.downloadImage(chartId, {
+        format: "png",
+        filename: activeTab === "category" ? "metric_chart" : "actual_vs_forecast_chart",
+        height: 900,
+        width: 1400,
+        scale: 2
+      });
+    }
+
+    async function exportSummaryPdf() {
+      const target = document.getElementById("summaryBlock");
+
+      if (!window.html2canvas || !window.jspdf) {
+        alert("PDF 匯出套件尚未載入。若在企業內網，請改用本地 html2canvas 與 jsPDF。");
+        return;
+      }
+
+      const canvas = await html2canvas(target, { scale: 2, backgroundColor: null });
+      const imgData = canvas.toDataURL("image/png");
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: "landscape", unit: "px", format: [canvas.width + 80, canvas.height + 80] });
+      pdf.addImage(imgData, "PNG", 40, 40, canvas.width, canvas.height);
+      pdf.save("executive_summary.pdf");
+    }
+
+    function parseCsv(text) {
+      const lines = text.trim().split(/\r?\n/);
+      const headers = lines[0].split(",").map(h => h.trim());
+      const rows = lines.slice(1).map(line => {
+        const values = line.split(",");
+        const obj = {};
+        headers.forEach((h, i) => obj[h] = values[i] ?? "");
+        return obj;
+      });
+      return { headers, rows };
+    }
+
+    /******************************************************************
+     * 7) Events / Init
+     ******************************************************************/
+
+    function refreshAll() {
+      renderKPIs();
+      renderExecutiveSummary();
+      renderAlerts();
+      renderForecastChart();
+      renderWaterfallChart();
+      renderMatrixChart();
+      renderMetricChart();
+      renderStrategyTable();
+      renderIntervalTable();
+      renderActionCards();
+    }
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+
+        setTimeout(() => {
+          Plotly.Plots.resize("forecastChart");
+          Plotly.Plots.resize("waterfallChart");
+          Plotly.Plots.resize("matrixChart");
+          Plotly.Plots.resize("metricChart");
+        }, 60);
+      });
+    });
+
+    document.getElementById("categoryFilter").addEventListener("change", refreshAll);
+    document.getElementById("metricSwitch").addEventListener("change", renderMetricChart);
+    document.getElementById("intervalSwitch").addEventListener("change", renderForecastChart);
+    document.getElementById("goalInput").addEventListener("input", updateAchievement);
+    document.getElementById("downloadTableBtn").addEventListener("click", downloadActiveTable);
+    document.getElementById("downloadChartBtn").addEventListener("click", downloadChart);
+    document.getElementById("exportSummaryBtn").addEventListener("click", exportSummaryPdf);
+
+    document.getElementById("rawFileInput").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = evt => {
+        const { headers, rows } = parseCsv(evt.target.result);
+        renderRawTable(rows, headers);
+        document.getElementById("rawStatus").textContent = `已載入 ${file.name}，預覽前 200 筆`;
+      };
+      reader.readAsText(file, "utf-8");
+    });
+
+    document.getElementById("updatedAt").textContent = new Date().toLocaleString("zh-TW", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+
+    renderRawTable();
+    refreshAll();
+  </script>
+</body>
+</html>
